@@ -1,0 +1,83 @@
+# GPU box butler: three containers on one private network.
+#   ollama   - local model server (the agent's brain), no key needed
+#   butler   - job supervisor with GPU access; runs only its own jobs
+#   openclaw - OpenClaw gateway with the gpu-butler plugin and skill
+name: gpu-box-butler
+
+services:
+  ollama:
+    image: ollama/ollama:${OLLAMA_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    gpus: all
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+      OLLAMA_CONTEXT_LENGTH: "16384"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ollama-models:/root/.ollama
+    networks: [butlernet]
+
+  butler:
+    build: ./butler
+    restart: unless-stopped
+    init: true
+    gpus: all
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      BUTLER_TOKEN: ${BUTLER_TOKEN:?run scripts/setup.sh first}
+      BUTLER_GPUS: ${BUTLER_GPUS:-}
+      BUTLER_VRAM_MARGIN_MB: ${BUTLER_VRAM_MARGIN_MB:-2048}
+      BUTLER_MAX_JOBS_PER_GPU: ${BUTLER_MAX_JOBS_PER_GPU:-1}
+      BUTLER_FAKE_GPUS: ${BUTLER_FAKE_GPUS:-}
+      OPENCLAW_HOOK_URL: http://openclaw:18789/hooks/agent
+      OPENCLAW_HOOK_TOKEN: ${OPENCLAW_HOOK_TOKEN:?run scripts/setup.sh first}
+      OPENCLAW_HOOK_AGENT: reporter
+      BUTLER_NOTIFY_CHANNEL: ${BUTLER_NOTIFY_CHANNEL:-}
+      BUTLER_NOTIFY_TO: ${BUTLER_NOTIFY_TO:-}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./data/butler:/data
+      - ./recipes:/recipes:ro
+      - ./jobs:/jobs:ro
+    networks: [butlernet]
+
+  openclaw:
+    build:
+      context: ./openclaw
+      args:
+        OPENCLAW_IMAGE_TAG: ${OPENCLAW_IMAGE_TAG:-2026.12.16}
+    image: gpu-box-butler-openclaw:local
+    restart: unless-stopped
+    init: true
+    depends_on: [ollama, butler]
+    environment:
+      HOME: /home/node
+      # The chosen config file is mounted inside the writable state folder,
+      # because OpenClaw keeps helper files next to its config.
+      OPENCLAW_CONFIG_PATH: /home/node/.openclaw/openclaw.json5
+      OPENCLAW_INCLUDE_ROOTS: /opt/butler-config
+      OPENCLAW_CONFIG_READONLY: "1"
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN:?run scripts/setup.sh first}
+      OPENCLAW_HOOK_TOKEN: ${OPENCLAW_HOOK_TOKEN}
+      OPENCLAW_MODEL: ${OPENCLAW_MODEL:-qwen3:8b}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BUTLER_NOTIFY_TO: ${BUTLER_NOTIFY_TO:-}
+      BUTLER_URL: http://butler:7070
+      BUTLER_TOKEN: ${BUTLER_TOKEN}
+      TZ: ${TZ:-UTC}
+    command: ["node", "openclaw.mjs", "gateway", "--bind", "lan", "--port", "18789"]
+    ports:
+      - "127.0.0.1:${OPENCLAW_PORT:-18789}:18789"
+    volumes:
+      - openclaw-state:/home/node/.openclaw
+      - ./openclaw/config/${OPENCLAW_CONFIG_FILE:-openclaw.json5}:/home/node/.openclaw/openclaw.json5:ro
+      - ./openclaw/config:/opt/butler-config:ro
+      - ./openclaw/workspace:/workspace
+    networks: [butlernet]
+
+networks:
+  butlernet: {}
+
+volumes:
+  ollama-models: {}
+  openclaw-state: {}

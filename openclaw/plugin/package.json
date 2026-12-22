@@ -1,0 +1,10 @@
+{
+  "name": "openclaw-gpu-butler",
+  "version": "0.1.0",
+  "description": "OpenClaw tools for the GPU box butler",
+  "type": "module",
+  "license": "MIT",
+  "openclaw": {
+    "extensions": ["./index.ts"]
+  }
+}

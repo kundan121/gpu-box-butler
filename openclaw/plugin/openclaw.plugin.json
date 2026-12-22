@@ -1,0 +1,30 @@
+{
+  "id": "gpu-butler",
+  "name": "GPU Butler",
+  "description": "Queue, watch, pause and resume long GPU jobs on this machine.",
+  "version": "0.1.0",
+  "categories": [
+    "developer-tools"
+  ],
+  "contracts": {
+    "tools": [
+      "gpu_status",
+      "gpu_recipes",
+      "gpu_job_submit",
+      "gpu_jobs",
+      "gpu_job_logs",
+      "gpu_job_control",
+      "gpu_hold"
+    ]
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "skills": [
+    "./skills"
+  ]
+}

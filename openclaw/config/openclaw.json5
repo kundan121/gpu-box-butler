@@ -1,0 +1,85 @@
+// OpenClaw config for the GPU box butler (local chat only).
+// Secrets come from environment variables set in .env; nothing secret lives here.
+{
+  gateway: {
+    mode: "local",
+    auth: { mode: "token", token: "${OPENCLAW_GATEWAY_TOKEN}" },
+  },
+
+  // The agent's brain: a small model served by the local Ollama container.
+  models: {
+    providers: {
+      ollama: {
+        baseUrl: "http://ollama:11434", // native API, no /v1 (keeps tool calling intact)
+        apiKey: "ollama-local",
+        api: "ollama",
+        timeoutSeconds: 300,
+        models: [
+          {
+            id: "${OPENCLAW_MODEL}",
+            name: "${OPENCLAW_MODEL}",
+            input: ["text"],
+            contextTokens: 16384,
+            params: { num_ctx: 16384, keep_alive: "30m" },
+          },
+        ],
+      },
+    },
+  },
+
+  agents: {
+    ownership: "explicit",
+    defaults: {
+      systemAgent: { agentId: "main" }, // default for chat, TUI and Telegram
+      model: { primary: "ollama/${OPENCLAW_MODEL}" },
+      skipBootstrap: true,
+      skills: ["gpu-butler"], // only our skill, to keep the prompt small
+    },
+    entries: {
+      // The agent the owner chats with. It may queue, pause, resume and hold.
+      main: { name: "GPU butler", workspace: "/workspace/main" },
+      // Butler events (job finished / failed / interrupted) go to this agent.
+      // It can read GPU and job state but cannot change anything, so an event
+      // can never make the agent start, pause or cancel a job.
+      reporter: {
+        name: "GPU butler reporter",
+        workspace: "/workspace/reporter",
+        tools: { deny: ["gpu_job_submit", "gpu_job_control", "gpu_hold"] },
+      },
+    },
+  },
+
+  // Keep the tool list short so a small local model stays focused:
+  // the minimal core profile plus every tool from the gpu-butler plugin.
+  tools: {
+    profile: "minimal",
+    alsoAllow: ["gpu-butler"],
+    // With only nine tools, give the model the real schemas up front instead
+    // of the Tool Search indirection OpenClaw uses for local models by default.
+    toolSearch: false,
+  },
+
+  // Load the gpu-butler plugin from the mounted folder.
+  plugins: {
+    load: { paths: ["/opt/gpu-butler-plugin"] },
+    // No long-term memory: the butler's state file is the source of truth, and
+    // a small model's saved notes could drift from it.
+    slots: { memory: "none" },
+    entries: { "gpu-butler": { enabled: true } },
+  },
+
+  // No scheduled jobs: the agents act only when the owner writes or the butler
+  // calls the webhook. OpenClaw's daily memory job stays registered if memory
+  // was ever on, and in testing it made the main agent pause a job with nobody
+  // present. With the scheduler off, no registered job can run.
+  cron: { enabled: false },
+
+  // Webhook the butler calls when a job finishes, fails or is interrupted.
+  hooks: {
+    enabled: true,
+    token: "${OPENCLAW_HOOK_TOKEN}",
+    path: "/hooks",
+    allowedAgentIds: ["reporter"],
+    allowRequestSessionKey: false,
+  },
+}

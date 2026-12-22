@@ -1,0 +1,14 @@
+// Same as openclaw.json5, plus the Telegram channel.
+// Select it with OPENCLAW_CONFIG_FILE=openclaw.telegram.json5 in .env.
+{
+  $include: "/opt/butler-config/openclaw.json5",
+  channels: {
+    telegram: {
+      enabled: true,
+      botToken: "${TELEGRAM_BOT_TOKEN}",
+      // Only your own Telegram account may talk to the butler.
+      dmPolicy: "allowlist",
+      allowFrom: ["${BUTLER_NOTIFY_TO}"],
+    },
+  },
+}

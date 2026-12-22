@@ -1,0 +1,27 @@
+{
+  "toy-train": {
+    "description": "Toy training run: holds a little GPU memory, prints a falling loss, checkpoints every 10 steps. Succeeds.",
+    "cmd": ["python3", "/jobs/toy_train.py", "--steps", "{steps}", "--vram-mb", "{vram_mb}", "--lr", "{lr}"],
+    "params": {
+      "steps": {"type": "int", "default": 90, "min": 1, "max": 100000},
+      "vram_mb": {"type": "int", "default": 1024, "min": 64, "max": 4096},
+      "lr": {"type": "float", "default": 0.01, "min": 0.000001, "max": 10}
+    },
+    "vram_mb": "{vram_mb}",
+    "vram_overhead_mb": 400,
+    "resumable": true
+  },
+  "toy-diverge": {
+    "description": "Toy training run with a learning rate that is far too high. Its loss explodes and it crashes with a NaN error.",
+    "cmd": ["python3", "/jobs/toy_train.py", "--steps", "{steps}", "--vram-mb", "{vram_mb}", "--lr", "{lr}", "--diverge-at", "{diverge_at}"],
+    "params": {
+      "steps": {"type": "int", "default": 90, "min": 1, "max": 100000},
+      "vram_mb": {"type": "int", "default": 1024, "min": 64, "max": 4096},
+      "lr": {"type": "float", "default": 3.0, "min": 0.000001, "max": 10},
+      "diverge_at": {"type": "int", "default": 24, "min": 5, "max": 100000}
+    },
+    "vram_mb": "{vram_mb}",
+    "vram_overhead_mb": 400,
+    "resumable": true
+  }
+}
